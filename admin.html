@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block title %}Control Educativo · CETISConect{% endblock %}
+{% block content %}
+<div class="admin-head"><div class="eyebrow muted">PANEL INSTITUCIONAL · ACCESO RESTRINGIDO</div><h1>Control Educativo<span>.</span></h1><p>Atiende reportes de la comunidad y administra el acceso a la plataforma.</p><a class="button button-outline" href="{{ url_for('data_reports') }}">Abrir consultas y reportes</a></div>
+<section class="metric-grid" aria-label="Resumen de la comunidad"><article class="metric-card"><span>Cuentas activas</span><strong>{{ metrics.active_users }}</strong></article><article class="metric-card"><span>Publicaciones aprobadas</span><strong>{{ metrics.published_posts }}</strong></article><article class="metric-card"><span>Publicaciones en revisión</span><strong>{{ metrics.pending_posts }}</strong></article><article class="metric-card"><span>Reportes abiertos</span><strong>{{ metrics.open_reports }}</strong></article><article class="metric-card"><span>Reportes atendidos</span><strong>{{ metrics.resolved_reports }}</strong></article></section>
+<div class="admin-grid">
+  <section class="admin-section card moderation-wide">
+    <div class="admin-section-head"><div><div class="eyebrow muted">PUBLICACIONES</div><h2>Por revisar <span class="count">{{ pending_posts|length }}</span></h2></div></div>
+    {% for post in pending_posts %}<article class="report-item"><div class="report-by">{{ post.author.name if post.author else 'Cuenta no disponible' }} · {{ post.created_at.strftime('%d/%m/%Y %H:%M') }} UTC</div><p class="reported-body">{{ post.contenido }}</p><div class="report-controls"><form action="{{ url_for('moderate_post', post_id=post.id, decision='aprobar') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-dark">Aprobar y publicar</button></form><form action="{{ url_for('moderate_post', post_id=post.id, decision='rechazar') }}" method="post" onsubmit="return confirm('¿Rechazar esta publicación?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-danger">Rechazar</button></form></div></article>{% else %}<p class="form-hint">No hay publicaciones pendientes.</p>{% endfor %}
+  </section>
+  <section class="admin-section card moderation-wide">
+    <div class="admin-section-head"><div><div class="eyebrow muted">MENSAJES PRIVADOS</div><h2>Por revisar <span class="count">{{ pending_messages|length }}</span></h2></div></div>
+    {% for message in pending_messages %}<article class="report-item"><div class="report-by">De {{ message.sender.name if message.sender else 'Cuenta' }} para {{ message.recipient.name if message.recipient else 'Cuenta' }} · {{ message.created_at.strftime('%d/%m/%Y %H:%M') }} UTC</div><p class="reported-body">{{ message.contenido }}</p><div class="report-controls"><form action="{{ url_for('moderate_message', message_id=message.id, decision='aprobar') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-dark">Aprobar y entregar</button></form><form action="{{ url_for('moderate_message', message_id=message.id, decision='rechazar') }}" method="post" onsubmit="return confirm('¿Rechazar este mensaje?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-danger">Rechazar</button></form></div></article>{% else %}<p class="form-hint">No hay mensajes pendientes.</p>{% endfor %}
+  </section>
+  <section class="admin-section card">
+    <div class="admin-section-head"><div><div class="eyebrow muted">MODERACIÓN</div><h2>Reportes abiertos <span class="count">{{ reports|length }}</span></h2>
+      <p class="polling-note">La lista se actualiza automáticamente cada {{ polling_seconds }} segundos.</p>
+      <a class="button button-outline" href="{{ url_for('dashboard', estado=user_status, rol=user_role) }}">Actualizar lista</a>
+    </div></div>
+    {% for report in reports %}
+      <article class="report-item">
+        <div class="report-meta">PUBLICACIÓN #{{ report.post_id }} · {{ report.created_at.strftime('%d/%m/%Y %H:%M') }}</div>
+        <p class="reported-body">{{ report.post.body }}</p>
+        <div class="report-reason"><b>Categoría:</b> {{ report.category }}{% if report.reason %}<br><b>Detalle:</b> {{ report.reason }}{% endif %}</div>
+        <div class="report-by">Reportado por {{ report.reporter.name }} · Autor: {{ report.post.author.name }}</div>
+        <div class="report-controls">
+          <form action="{{ url_for('delete_post', post_id=report.post_id) }}" method="post" onsubmit="return confirm('¿Deseas retirar esta publicación? Esta acción la ocultará del muro.');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-danger" type="submit">Retirar publicación</button></form>
+          <form action="{{ url_for('resolve_report', report_id=report.id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-outline" type="submit">Marcar atendido</button></form>
+          <form action="{{ url_for('delete_report', report_id=report.id) }}" method="post" onsubmit="return confirm('¿Eliminar este reporte?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-outline" type="submit">Eliminar reporte</button></form>
+        </div>
+      </article>
+    {% else %}<div class="empty compact"><div>✓</div><h3>Todo al día.</h3><p>No hay reportes pendientes.</p></div>{% endfor %}
+  </section>
+  <section class="admin-section card">
+    <div class="admin-section-head"><div><div class="eyebrow muted">CUENTAS</div><h2>Acceso a la comunidad</h2></div></div>
+    <p class="admin-note">Usa “Validar y activar” solo después de cotejar el correo con los registros institucionales. La validación manual no confirma que la persona pueda recibir mensajes en esa bandeja.</p>
+    <form class="user-filters" method="get" action="{{ url_for('dashboard') }}">
+      <label>Estado<select name="estado"><option value="all" {{ 'selected' if user_status == 'all' }}>Todas</option><option value="active" {{ 'selected' if user_status == 'active' }}>Activas</option><option value="suspended" {{ 'selected' if user_status == 'suspended' }}>Suspendidas</option></select></label>
+      <label>Perfil<select name="rol"><option value="all" {{ 'selected' if user_role == 'all' }}>Todos</option><option value="student" {{ 'selected' if user_role == 'student' }}>Estudiantes</option><option value="staff" {{ 'selected' if user_role == 'staff' }}>Control Educativo</option></select></label>
+      <button class="button button-outline" type="submit">Filtrar cuentas</button>
+    </form>
+    <div class="user-list">{% for user in users %}
+      <div class="user-row"><div class="avatar">{{ user.name[:1]|upper }}</div><div class="user-details"><strong>{{ user.name }}</strong><span>{{ user.group_name }} · {{ 'Control Educativo' if user.role == 'staff' else 'Estudiante' }}</span><span>{{ user.email }}</span></div><span class="status {{ 'is-pending' if user.verification_pending else ('is-active' if user.active else 'is-paused') }}">{{ 'Por validar' if user.verification_pending else ('Activa' if user.active else 'Suspendida') }}</span>{% if user.role != 'staff' %}<form action="{{ url_for('toggle_user', user_id=user.id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="text-button" type="submit">{{ 'Validar y activar' if user.verification_pending else ('Suspender' if user.active else 'Reactivar') }}</button></form>{% if user.active %}<details class="admin-message-action"><summary>Enviar aviso</summary><form action="{{ url_for('staff_message_user', user_id=user.id) }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label class="sr-only" for="staff-message-{{ user.id }}">Aviso privado para {{ user.name }}</label><textarea id="staff-message-{{ user.id }}" name="body" maxlength="1000" required placeholder="Escribe un aviso privado para esta persona..."></textarea><button class="button button-dark" type="submit">Enviar aviso</button></form></details>{% endif %}{% endif %}</div>
+    {% else %}<p class="form-hint">No hay cuentas con estos filtros.</p>{% endfor %}</div>
+    <p class="admin-note">La suspensión impide iniciar sesión. Las publicaciones retiradas dejan de aparecer en el muro.</p>
+  </section>
+</div>
+<script>window.setTimeout(() => window.location.reload(), {{ polling_seconds * 1000 }});</script>
+{% endblock %}
+
+

@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Crear cuenta' if mode == 'register' else 'Iniciar sesión' }} · CETISConect{% endblock %}
+{% block content %}
+<section class="auth-wrap">
+  <div class="auth-intro">
+    <div class="eyebrow"><span class="live-dot"></span> TU COMUNIDAD, MÁS CERCA</div>
+    <h1>{{ 'Tu voz también' if mode == 'register' else 'Qué bueno' }}<br><em>{{ 'tiene un lugar.' if mode == 'register' else 'verte de nuevo.' }}</em></h1>
+    <p>Ideas, emociones y experiencias compartidas con respeto.</p><div class="auth-decoration">✳</div>
+  </div>
+  <div class="auth-card card"><form method="post" novalidate><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="eyebrow muted">{{ 'COMIENZA AQUÍ' if mode == 'register' else 'ACCESO A LA COMUNIDAD' }}</div>
+    <h2>{{ 'Crear cuenta' if mode == 'register' else 'Iniciar sesión' }}<span>.</span></h2>
+    <p class="form-hint">{{ 'Completa tus datos para unirte a CETISConect.' if mode == 'register' else 'Ingresa los datos de tu cuenta escolar.' }}</p>
+    {% if mode == 'register' %}<label>Nombre<input name="name" type="text" minlength="2" maxlength="60" autocomplete="name" required value="{{ request.form.get('name','') }}"></label>{% endif %}
+    <label>Correo electrónico<input name="email" type="email" maxlength="120" autocomplete="email" pattern="[A-Za-z0-9._%+-]+@cetis26\.edu\.mx" title="Usa tu correo institucional @cetis26.edu.mx" required value="{{ request.form.get('email','') }}"><small>Solo se aceptan correos institucionales terminados en @cetis26.edu.mx.</small></label>
+    {% if mode == 'login' %}<fieldset class="login-account-type"><legend>Tipo de cuenta</legend>
+      <label><input type="radio" name="account_type" value="student" {% if request.form.get('account_type', 'student') == 'student' %}checked{% endif %} data-account-type> Estudiante</label>
+      <label><input type="radio" name="account_type" value="staff" {% if request.form.get('account_type') == 'staff' %}checked{% endif %} data-account-type> Personal de Control Educativo</label>
+    </fieldset>{% endif %}
+    {% if mode == 'register' %}<div class="semester-group-fields" data-semester-group-fields>
+      <label>Semestre<select name="semester" {% if mode == 'register' %}required{% endif %}>
+        <option value="">Selecciona</option>
+        {% for semester in semester_options %}<option value="{{ semester }}" {% if request.form.get('semester') == semester %}selected{% endif %}>{{ semester }}</option>{% endfor %}
+      </select></label>
+      <label>Grupo<select name="group_letter" {% if mode == 'register' %}required{% endif %}>
+        <option value="">Selecciona</option>
+        {% for letter in group_letters %}<option value="{{ letter }}" {% if request.form.get('group_letter') == letter %}selected{% endif %}>{{ letter }}</option>{% endfor %}
+      </select></label>
+    </div>{% endif %}
+    <label>Contraseña<span class="password-field"><input id="password" name="password" type="password" minlength="{{ 10 if mode == 'register' else 1 }}" autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}" required><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Mostrar contraseña" aria-pressed="false">Mostrar</button></span>{% if mode == 'register' %}<small>Mínimo 10 caracteres, con letras y números.</small>{% endif %}</label>
+    {% if mode == 'register' %}<label>Confirma tu contraseña<span class="password-field"><input id="confirm-password" name="confirm" type="password" minlength="10" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="confirm-password" aria-label="Mostrar confirmación de contraseña" aria-pressed="false">Mostrar</button></span></label>{% endif %}
+    {% if mode == 'register' %}<label class="terms-check"><input type="checkbox" name="accept_terms" required {% if request.form.get('accept_terms') %}checked{% endif %}><span>Leí y acepto los <a href="{{ url_for('terms') }}" target="_blank" rel="noopener">términos y condiciones</a> y el aviso de privacidad.</span></label><p class="school-notice">Enviaremos un enlace de confirmación a tu correo. Tu cuenta se activa después de abrirlo.</p>{% endif %}
+    <button class="button button-dark full-button" type="submit">{{ 'Crear mi cuenta' if mode == 'register' else 'Entrar a CETISConect' }} <span>↗</span></button>
+  </form>
+    {% if mode == 'login' %}<form class="resend-form" action="{{ url_for('resend_verification') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="resend-email">¿No recibiste el enlace de verificación?</label><input id="resend-email" name="email" type="email" maxlength="120" required value="{{ pending_email or request.form.get('email','') }}" placeholder="tu.correo@cetis26.edu.mx"><button class="button button-outline" type="submit">Reenviar enlace</button></form>{% endif %}
+    <div class="auth-switch">{{ '¿Ya tienes cuenta?' if mode == 'register' else '¿Aún no tienes cuenta?' }} <a href="{{ url_for('login' if mode == 'register' else 'register') }}">{{ 'Inicia sesión' if mode == 'register' else 'Regístrate' }}</a></div>
+  </div>
+</section>
+{% endblock %}

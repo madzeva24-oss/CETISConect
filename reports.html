@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% block title %}Consultas y reportes · CETISConect{% endblock %}
+{% block content %}
+<section class="reports-page">
+  <div class="reports-heading">
+    <div>
+      <div class="eyebrow muted">CONTROL EDUCATIVO</div>
+      <h1>Consultas y reportes</h1>
+      <p>Elige qué información necesitas, ajusta los filtros y revisa los resultados. Puedes descargarlos como CSV.</p>
+    </div>
+    <a class="button button-outline" href="{{ url_for('dashboard') }}">Volver al panel</a>
+  </div>
+
+  <div class="report-metrics" aria-label="Resumen general">
+    <article class="metric-card"><span>Cuentas activas</span><strong>{{ totals.active_users }}</strong></article>
+    <article class="metric-card"><span>Cuentas pendientes</span><strong>{{ totals.pending_users }}</strong></article>
+    <article class="metric-card"><span>Publicaciones aprobadas</span><strong>{{ totals.published_posts }}</strong></article>
+    <article class="metric-card"><span>Reportes abiertos</span><strong>{{ totals.open_reports }}</strong></article>
+    <article class="metric-card"><span>Reportes atendidos</span><strong>{{ totals.resolved_reports }}</strong></article>
+    <article class="metric-card"><span>Mensajes por revisar</span><strong>{{ totals.pending_messages }}</strong></article>
+  </div>
+
+  <section class="report-breakdown card" aria-labelledby="category-title">
+    <h2 id="category-title">Reportes por categoría</h2>
+    {% if category_totals %}
+      <ul class="category-totals">{% for item in category_totals %}<li><span>{{ item._id or 'Sin categoría' }}</span><strong>{{ item.total }}</strong></li>{% endfor %}</ul>
+    {% else %}
+      <p class="form-hint">Todavía no hay reportes de comunidad.</p>
+    {% endif %}
+  </section>
+
+  <section class="report-results card">
+    <div class="report-results-heading">
+      <div><div class="eyebrow muted">RESULTADOS DE LA CONSULTA</div><h2>{{ dataset_labels[dataset] }}</h2></div>
+      <div class="report-actions">
+        <a class="button button-outline" href="{{ url_for('data_reports', tipo=dataset, estado=status, q=query_text, desde=start_text, hasta=end_text, export='csv') }}">Descargar CSV</a>
+        <button class="button button-dark print-report" type="button" onclick="window.print()">Imprimir</button>
+      </div>
+    </div>
+
+    <form class="report-filters" method="get" action="{{ url_for('data_reports') }}" aria-label="Filtros de consulta">
+      <label>1. ¿Qué quieres consultar?
+        <select name="tipo">
+          {% for key, label in dataset_labels.items() %}<option value="{{ key }}" {{ 'selected' if dataset == key }}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>2. Filtrar por estado
+        <select name="estado">
+          <option value="all" {{ 'selected' if status == 'all' }}>Todos</option>
+          {% for state in dataset_statuses if state != 'all' %}<option value="{{ state }}" {{ 'selected' if status == state }}>{{ status_labels[state] }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>3. Buscar palabras
+        <input type="search" name="q" value="{{ query_text }}" maxlength="80" placeholder="{{ search_placeholder }}" aria-describedby="search-hint">
+      </label>
+      <label>Fecha desde
+        <input type="date" name="desde" value="{{ start_text }}">
+      </label>
+      <label>Fecha hasta
+        <input type="date" name="hasta" value="{{ end_text }}">
+      </label>
+      <div class="report-filter-actions"><button class="button button-dark" type="submit">Buscar resultados</button><a class="button button-outline" href="{{ url_for('data_reports', tipo=dataset) }}">Limpiar filtros</a></div>
+    </form>
+
+    <p id="search-hint" class="report-filter-hint">La búsqueda se aplica al módulo elegido. Las fechas se refieren a la creación del registro.</p>
+    <p class="report-count" role="status"><strong>{{ result_count }}</strong> {{ 'coincidencia encontrada' if result_count == 1 else 'coincidencias encontradas' }}{% if truncated %}; se muestran las primeras 100. Agrega filtros para acotar la consulta.{% endif %}</p>
+    <p class="report-privacy-note">La tabla y el CSV omiten correos, nombres y contenido privado completo. El folio corto permite distinguir registros en esta consulta.</p>
+    <div class="table-scroll">
+      <table class="report-table">
+        <thead><tr>{% for header in headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in rows %}<tr><td>{{ row.Folio }}</td><td>{{ row.Estado }}</td><td>{{ row.Detalle }}</td><td>{{ row.Fecha }}</td></tr>
+          {% else %}<tr><td colspan="4" class="report-empty">No hay registros para esos filtros.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</section>
+{% endblock %}

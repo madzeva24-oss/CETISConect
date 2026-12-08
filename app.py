@@ -15,7 +15,10 @@ from functools import wraps
 from pathlib import Path
 
 from bson import ObjectId
-from flask import Flask, Response, abort, flash, redirect, render_template, request, session, url_for
+from flask import (
+    Flask, Response, abort, flash, redirect, render_template,
+    request, send_from_directory, session, url_for,
+)
 from flask_login import (LoginManager, UserMixin, current_user, login_required,
                          login_user, logout_user)
 from pymongo import MongoClient
@@ -68,6 +71,19 @@ login_manager = LoginManager(app)
 login_manager.login_view = "login"
 login_manager.login_message = "Inicia sesión para continuar."
 login_manager.login_message_category = "info"
+
+
+@app.get("/static/<path:filename>")
+def serve_root_static(filename):
+    root_dir = Path(app.root_path).resolve()
+    candidate = (root_dir / filename).resolve()
+    if root_dir in candidate.parents and candidate.is_file():
+        return send_from_directory(root_dir, filename)
+    static_subdir = (root_dir / "static").resolve()
+    sub_candidate = (static_subdir / filename).resolve()
+    if static_subdir in sub_candidate.parents and sub_candidate.is_file():
+        return send_from_directory(static_subdir, filename)
+    abort(404)
 
 
 def csrf_token():

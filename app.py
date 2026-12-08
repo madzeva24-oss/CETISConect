@@ -146,6 +146,57 @@ def now_utc():
     return datetime.now(timezone.utc)
 
 
+def ensure_setup():
+    """Crea índices y la cuenta inicial de Control Educativo si aún no existen."""
+    try:
+        users_collection.create_index("correo", unique=True, name="uq_usuarios_correo")
+        users_collection.create_index(
+            [("activo", 1), ("created_at", -1), ("_id", -1)],
+            name="ix_usuarios_activo_fecha_id",
+        )
+        users_collection.create_index(
+            [("rol", 1), ("created_at", -1), ("_id", -1)],
+            name="ix_usuarios_rol_fecha_id",
+        )
+        posts_collection.create_index([("estado", 1), ("created_at", -1)], name="ix_publicaciones_estado_fecha")
+        posts_collection.create_index(
+            [("estado", 1), ("created_at", -1), ("_id", -1)],
+            name="ix_publicaciones_estado_fecha_id",
+        )
+        reports_collection.create_index(
+            [("publicacion_id", 1), ("reportante_id", 1)], unique=True,
+            partialFilterExpression={"estado": "open"}, name="uq_reporte_abierto_por_usuario",
+        )
+        reports_collection.create_index([("estado", 1), ("created_at", -1)], name="ix_reportes_estado_fecha")
+        messages_collection.create_index([("estado", 1), ("created_at", -1)], name="ix_mensajes_estado_fecha")
+        messages_collection.create_index([("remitente_id", 1), ("destinatario_id", 1), ("created_at", -1)], name="ix_mensajes_conversacion")
+        notifications_collection.create_index([("usuario_id", 1), ("leida", 1), ("created_at", -1)], name="ix_notificaciones_usuario")
+        email_tokens_collection.create_index("token_hash", unique=True, name="uq_verificacion_token")
+        email_tokens_collection.create_index("expires_at", expireAfterSeconds=0, name="ttl_verificacion_expira")
+
+        email = os.environ.get("CETIS_ADMIN_EMAIL", "").strip().lower()
+        password = os.environ.get("CETIS_ADMIN_PASSWORD", "")
+        if email and password and INSTITUTIONAL_EMAIL_RE.fullmatch(email):
+            if not users_collection.find_one({"correo": email}):
+                users_collection.insert_one({
+                    "nombre": "Control Educativo",
+                    "correo": email,
+                    "grupo": "Institución",
+                    "password_hash": generate_password_hash(password),
+                    "rol": "staff",
+                    "activo": True,
+                    "email_verificado": True,
+                    "created_at": now_utc(),
+                })
+                print(f"Cuenta de Control Educativo ({email}) creada automáticamente.")
+    except PyMongoError as exc:
+        print(f"Aviso: No se pudo completar la inicialización automática de MongoDB: {exc}")
+
+
+# Ejecutar la inicialización automáticamente al arrancar el servidor (Gunicorn / Render)
+ensure_setup()
+
+
 class User(UserMixin):
     def __init__(self, document):
         self.id = str(document["_id"])
@@ -1100,41 +1151,7 @@ def init_db():
     """Comprueba MongoDB, crea índices y opcionalmente la cuenta institucional."""
     try:
         mongo_client.admin.command("ping")
-        users_collection.create_index("correo", unique=True, name="uq_usuarios_correo")
-        users_collection.create_index(
-            [("activo", 1), ("created_at", -1), ("_id", -1)],
-            name="ix_usuarios_activo_fecha_id",
-        )
-        users_collection.create_index(
-            [("rol", 1), ("created_at", -1), ("_id", -1)],
-            name="ix_usuarios_rol_fecha_id",
-        )
-        posts_collection.create_index([("estado", 1), ("created_at", -1)], name="ix_publicaciones_estado_fecha")
-        posts_collection.create_index(
-            [("estado", 1), ("created_at", -1), ("_id", -1)],
-            name="ix_publicaciones_estado_fecha_id",
-        )
-        reports_collection.create_index(
-            [("publicacion_id", 1), ("reportante_id", 1)], unique=True,
-            partialFilterExpression={"estado": "open"}, name="uq_reporte_abierto_por_usuario",
-        )
-        reports_collection.create_index([("estado", 1), ("created_at", -1)], name="ix_reportes_estado_fecha")
-        messages_collection.create_index([("estado", 1), ("created_at", -1)], name="ix_mensajes_estado_fecha")
-        messages_collection.create_index([("remitente_id", 1), ("destinatario_id", 1), ("created_at", -1)], name="ix_mensajes_conversacion")
-        notifications_collection.create_index([("usuario_id", 1), ("leida", 1), ("created_at", -1)], name="ix_notificaciones_usuario")
-        email_tokens_collection.create_index("token_hash", unique=True, name="uq_verificacion_token")
-        email_tokens_collection.create_index("expires_at", expireAfterSeconds=0, name="ttl_verificacion_expira")
-        email = os.environ.get("CETIS_ADMIN_EMAIL", "").strip().lower()
-        password = os.environ.get("CETIS_ADMIN_PASSWORD", "")
-        if email and not INSTITUTIONAL_EMAIL_RE.fullmatch(email):
-            raise ValueError("CETIS_ADMIN_EMAIL debe usar el dominio @cetis26.edu.mx.")
-        if email and password and not users_collection.find_one({"correo": email}):
-            users_collection.insert_one({
-                "nombre": "Control Educativo", "correo": email, "grupo": "Institución",
-                "password_hash": generate_password_hash(password), "rol": "staff",
-                "activo": True, "created_at": now_utc(),
-            })
-            print("Cuenta de Control Educativo creada.")
+        ensure_setup()
         print(f"MongoDB listo. Base de datos: {db.name}.")
     except PyMongoError as exc:
         raise RuntimeError(
@@ -1144,7 +1161,7 @@ def init_db():
 
 if __name__ == "__main__":
     app.run(
-        host=os.environ.get("HOST", "127.0.0.1"),
+        host=os.environ.get("HOST", "0.0.0.0"),
         port=int(os.environ.get("PORT", "5000")),
         debug=os.environ.get("FLASK_DEBUG") == "1",
     )

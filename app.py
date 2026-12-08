@@ -86,6 +86,45 @@ def serve_root_static(filename):
     abort(404)
 
 
+@app.get("/<path:filename>")
+def serve_root_asset(filename):
+    protected_prefixes = (
+        "iniciar-sesion",
+        "registro",
+        "terminos",
+        "verificar-correo",
+        "reenviar-verificacion",
+        "salir",
+        "publicar",
+        "personas",
+        "perfil",
+        "mi-perfil",
+        "mensaje",
+        "mensajes",
+        "notificaciones",
+        "control-educativo",
+        "publicacion",
+        "reportar",
+        "eliminar-publicacion",
+        "static",
+    )
+    first_segment = filename.split("/", 1)[0]
+    if first_segment in protected_prefixes:
+        abort(404)
+
+    root_dir = Path(app.root_path).resolve()
+    candidate = (root_dir / filename).resolve()
+    if root_dir in candidate.parents and candidate.is_file() and candidate.suffix != ".py":
+        return send_from_directory(root_dir, filename)
+
+    static_subdir = (root_dir / "static").resolve()
+    sub_candidate = (static_subdir / filename).resolve()
+    if static_subdir in sub_candidate.parents and sub_candidate.is_file():
+        return send_from_directory(static_subdir, filename)
+
+    abort(404)
+
+
 def csrf_token():
     token = session.get("_csrf_token")
     if not token:

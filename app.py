@@ -23,7 +23,7 @@ from pymongo.errors import DuplicateKeyError, PyMongoError
 from werkzeug.utils import secure_filename
 from werkzeug.security import check_password_hash, generate_password_hash
 
-app = Flask(__name__)
+app = Flask(__name__, template_folder=".", static_folder=".")
 secret_key = os.environ.get("CETIS_SECRET_KEY")
 if not secret_key:
     raise RuntimeError("Configura CETIS_SECRET_KEY con una clave aleatoria antes de iniciar CETISConect.")
@@ -229,7 +229,6 @@ def load_user(user_id):
     if not ObjectId.is_valid(user_id):
         return None
     document = users_collection.find_one({"_id": ObjectId(user_id), "activo": True})
-    # La regla también se aplica a sesiones existentes y a cuentas antiguas.
     if document and not INSTITUTIONAL_EMAIL_RE.fullmatch(document.get("correo", "")):
         return None
     return as_user(document)
@@ -248,7 +247,6 @@ def index():
             {"$match": {"estado": "published"}},
             {"$sort": {"created_at": -1, "_id": -1}},
             {"$skip": (page - 1) * PAGE_SIZE},
-            # Leer un registro extra permite mostrar “Siguiente” sin contar toda la colección.
             {"$limit": PAGE_SIZE + 1},
             {"$lookup": {
                 "from": "usuarios",
@@ -1095,4 +1093,3 @@ if __name__ == "__main__":
         port=int(os.environ.get("PORT", "5000")),
         debug=os.environ.get("FLASK_DEBUG") == "1",
     )
-
